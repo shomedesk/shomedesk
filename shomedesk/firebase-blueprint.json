@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information with roles.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "manager", "employee"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "phoneNumber": { "type": "string" },
+        "lastActive": { "type": "string", "format": "date-time" },
+        "localAiSettings": {
+          "type": "object",
+          "properties": {
+            "endpoint": { "type": "string" },
+            "modelName": { "type": "string" },
+            "isEnabled": { "type": "boolean" }
+          }
+        },
+        "automationSettings": {
+          "type": "object",
+          "properties": {
+            "dailyBriefing": { "type": "boolean" },
+            "voiceMode": { "type": "boolean" },
+            "tasksEnabled": { "type": "boolean" },
+            "autoCategorization": { "type": "boolean" }
+          }
+        },
+        "apiKeys": {
+          "type": "object",
+          "properties": {
+            "gemini": { "type": "string" },
+            "claude": { "type": "string" },
+            "openai": { "type": "string" },
+            "grok": { "type": "string" },
+            "meta": { "type": "string" }
+          }
+        }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Gem": {
+      "title": "Gem",
+      "description": "A piece of knowledge or data for the AI to learn from.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "category": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "content"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A message in a chat conversation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "content": { "type": "string" },
+        "provider": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "content"]
+    },
+    "ToolLink": {
+      "title": "ToolLink",
+      "description": "A link to an external tool or service.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "icon": { "type": "string" },
+        "tagline": { "type": "string" },
+        "url": { "type": "string" },
+        "category": { "type": "string" },
+        "color": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "openInNewTab": { "type": "boolean" }
+      },
+      "required": ["name", "url", "category"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "A task in the user's to-do list.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "dueDate": { "type": "string", "format": "date" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "completed"]
+    },
+    "Sheet": {
+      "title": "Sheet",
+      "description": "A linked Google Sheet for the knowledge base.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "spreadsheetId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "content": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "spreadsheetId", "title"]
+    },
+    "GoogleDoc": {
+      "title": "GoogleDoc",
+      "description": "A linked Google Doc for the knowledge base.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "documentId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "content": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "documentId", "title"]
+    }
+  },
+  "firestore": {
+    "/toolLinks/{toolId}": {
+      "schema": "ToolLink",
+      "description": "Global tool links for the homepage hub."
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles."
+    },
+    "/users/{userId}/gems/{gemId}": {
+      "schema": "Gem",
+      "description": "User-specific knowledge base items."
+    },
+    "/users/{userId}/chats/{chatId}/messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Chat history for each user."
+    },
+    "/users/{userId}/sheets/{sheetId}": {
+      "schema": "Sheet",
+      "description": "User-specific linked Google Sheets."
+    },
+    "/users/{userId}/docs/{docId}": {
+      "schema": "GoogleDoc",
+      "description": "User-specific linked Google Docs."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "User-specific to-do list tasks."
+    }
+  }
+}

@@ -1,0 +1,173 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: toolLinks
+    // Fields: name, url, category, icon, tagline, color, createdAt
+    //
+    // Collection: users
+    // Fields: uid, email, role, displayName, photoURL, createdAt, googleAccessToken, apiKeys
+    //
+    // Collection: users/{userId}/gems
+    // Fields: userId, title, content, category, createdAt, updatedAt
+    //
+    // Collection: users/{userId}/chats
+    // Fields: userId, createdAt
+    //
+    // Collection: users/{userId}/chats/{chatId}/messages
+    // Fields: userId, role, content, createdAt
+    //
+    // Collection: users/{userId}/sheets
+    // Fields: userId, spreadsheetId, title, category, content, updatedAt, createdAt
+    //
+    // Collection: users/{userId}/docs
+    // Fields: userId, documentId, title, category, content, updatedAt, createdAt
+    //
+    // Collection: users/{userId}/tasks
+    // Fields: userId, title, description, completed, priority, dueDate, createdAt
+    //
+    // ===============================================================
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() &&
+        ((request.auth.token.email == "shomedesk@gmail.com" && request.auth.token.email_verified == true) ||
+         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'));
+    }
+
+    function isManager() {
+      return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager';
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && (
+        request.auth.uid == userId || 
+        isAdmin() || 
+        isManager() ||
+        (resource != null && resource.data.email == request.auth.token.email)
+      );
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role']) &&
+             data.uid is string &&
+             data.email is string &&
+             data.role in ['admin', 'manager', 'employee'];
+    }
+
+    function isValidGem(data) {
+      return data.keys().hasAll(['userId', 'title', 'content']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 100000;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['userId', 'role', 'content']) &&
+             data.role in ['user', 'model'] &&
+             data.content is string && data.content.size() > 0;
+    }
+
+    function isValidToolLink(data) {
+      return data.keys().hasAll(['name', 'url', 'category']) &&
+             data.name is string && data.name.size() > 0 &&
+             data.url is string && data.url.size() > 0 &&
+             data.category is string && data.category.size() > 0;
+    }
+
+    function isValidSheet(data) {
+      return data.keys().hasAll(['userId', 'spreadsheetId', 'title']) &&
+             data.userId is string &&
+             data.spreadsheetId is string &&
+             data.title is string && data.title.size() > 0;
+    }
+
+    function isValidDoc(data) {
+      return data.keys().hasAll(['userId', 'documentId', 'title']) &&
+             data.userId is string &&
+             data.documentId is string &&
+             data.title is string && data.title.size() > 0;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['userId', 'title', 'completed']) &&
+             data.userId is string &&
+             data.title is string && data.title.size() > 0 &&
+             data.completed is bool;
+    }
+
+    // Tool Links (Global)
+    match /toolLinks/{toolId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // User profiles
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if isAdmin() || isManager() || (isAuthenticated() && request.query.limit <= 1);
+      allow create: if isAuthenticated() && (request.auth.uid == userId || isAdmin() || (request.resource.data.email == request.auth.token.email));
+      
+      // Managers can update roles but NOT apiKeys
+      allow update: if isAdmin() || 
+                    (isManager() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['apiKeys'])) ||
+                    (request.auth.uid == userId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
+      
+      allow delete: if isAdmin();
+      
+      // Gems subcollection
+      match /gems/{gemId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidGem(request.resource.data);
+        allow update: if isOwner(userId) && isValidGem(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      // Chats subcollection
+      match /chats/{chatId} {
+        allow read: if isOwner(userId);
+        allow create, update, delete: if isOwner(userId);
+
+        match /messages/{messageId} {
+          allow read: if isOwner(userId);
+          allow create: if isOwner(userId) && isValidMessage(request.resource.data);
+          allow update: if isOwner(userId);
+        }
+      }
+
+      // Sheets subcollection
+      match /sheets/{sheetId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidSheet(request.resource.data);
+        allow update: if isOwner(userId) && isValidSheet(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      // Docs subcollection
+      match /docs/{docId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDoc(request.resource.data);
+        allow update: if isOwner(userId) && isValidDoc(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      // Tasks subcollection
+      match /tasks/{taskId} {
+        allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+        allow create: if isAuthenticated() && (request.auth.uid == userId || isAdmin()) && isValidTask(request.resource.data);
+        allow update: if isAuthenticated() && (request.auth.uid == userId || isAdmin()) && isValidTask(request.resource.data);
+        allow delete: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      }
+    }
+  }
+}
